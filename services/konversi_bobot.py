@@ -6,61 +6,91 @@ def bobot_ipk(ipk):
         return 4
     elif ipk >= 3.00:
         return 3
-    elif ipk >= 2.75:
+    elif ipk >= 2.50:
         return 2
     else:
         return 1
 
 
-def bobot_penghasilan(p):
+def bobot_kehadiran(kehadiran):
 
-    if p < 1500000:
+    if kehadiran >= 90:
         return 5
-    elif p <= 3000000:
+    elif kehadiran >= 80:
         return 4
-    elif p <= 5000000:
+    elif kehadiran >= 70:
         return 3
-    elif p <=7500000:
+    elif kehadiran >= 60:
         return 2
     else:
         return 1
 
 
-def bobot_tanggungan(t):
+def bobot_tugas(nilai):
 
-    if t >= 5:
+    if nilai >= 90:
         return 5
-    elif t == 4:
+    elif nilai >= 80:
         return 4
-    elif t == 3:
+    elif nilai >= 70:
         return 3
-    elif t == 2:
+    elif nilai >= 60:
         return 2
     else:
         return 1
 
 
-def bobot_prestasi(prestasi):
+def bobot_partisipasi(nilai):
 
-    mapping = {
-        "Tidak Ada": 1,
-        "Jurusan": 2,
-        "Fakultas": 3,
-        "Provinsi": 4,
-        "Nasional": 5
-    }
+    if isinstance(nilai, str):
+        nilai_normal = nilai.strip().lower()
+        mapping = {
+            "sangat aktif": 5,
+            "aktif": 4,
+            "cukup aktif": 3,
+            "kurang aktif": 2,
+            "tidak aktif": 1,
+        }
+        return mapping.get(nilai_normal, 1)
 
-    return mapping.get(prestasi, 1)
+    try:
+        nilai_num = float(nilai)
+    except (TypeError, ValueError):
+        return 1
+
+    if nilai_num in [1, 2, 3, 4, 5]:
+        return int(nilai_num)
+
+    if nilai_num >= 90:
+        return 5
+    elif nilai_num >= 80:
+        return 4
+    elif nilai_num >= 70:
+        return 3
+    elif nilai_num >= 60:
+        return 2
+    else:
+        return 1
 
 
-def bobot_keaktifan(keaktifan):
+def rata_rata_perkembangan(uts, uas):
+    return round(((uts + uas) / 2), 2)
 
-    mapping = {
-        "Tidak Aktif": 1,
-        "Kurang Aktif": 2,
-        "Cukup Aktif": 3,
-        "Aktif": 4,
-        "Sangat Aktif": 5
-    }
 
-    return mapping.get(keaktifan, 1)
+def bobot_perkembangan(nilai):
+
+    try:
+        nilai_num = float(nilai)
+    except (TypeError, ValueError):
+        return 1
+
+    if nilai_num >= 90:
+        return 5
+    elif nilai_num >= 80:
+        return 4
+    elif nilai_num >= 70:
+        return 3
+    elif nilai_num >= 60:
+        return 2
+    else:
+        return 1

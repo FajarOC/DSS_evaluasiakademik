@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.config import get_connection
 
 st.set_page_config(page_title="Ranking Beasiswa", layout="wide")
-st.title("🏆 Hasil Ranking Beasiswa")
+st.title("🏆 Hasil Ranking Evaluasi")
 
 conn = get_connection()
 
@@ -22,7 +22,8 @@ SELECT
     m.prodi,
     h.total_skor,
     h.ranking_ke,
-    h.status_acc
+    h.status_acc,
+    h.kategori
 FROM mahasiswa m
 JOIN hasil_saw h
 ON m.nim = h.nim
@@ -33,6 +34,7 @@ df = pd.read_sql(query, conn)
 
 # Pastikan status_acc adalah integer dan hanya bernilai 0 atau 1
 df['status_acc'] = pd.to_numeric(df['status_acc'], errors='coerce').fillna(0).astype(int)
+df['kategori'] = df['kategori'].fillna('')
 
 # ============ SECTION 1: STATISTIK RINGKAS ============
 col1, col2, col3, col4 = st.columns(4)
@@ -131,7 +133,7 @@ with col_filter2:
 with col_filter3:
     status_filter = st.selectbox(
         "✅ Status",
-        ["Semua", "Diterima", "Tidak Diterima"]
+        ["Semua", "Sangat Baik", "Baik", "Cukup", "Kurang"]
     )
 
 # Apply filters
@@ -142,18 +144,26 @@ if search_nama:
 
 df_filtered = df_filtered[df_filtered['prodi'].isin(selected_prodi)]
 
-if status_filter == "Diterima":
-    df_filtered = df_filtered[df_filtered['status_acc'] == 1]
-elif status_filter == "Tidak Diterima":
-    df_filtered = df_filtered[df_filtered['status_acc'] == 0]
+if status_filter == "Sangat Baik":
+    df_filtered = df_filtered[df_filtered['total_skor'] >= 0.80]
+elif status_filter == "Baik":
+    df_filtered = df_filtered[(df_filtered['total_skor'] >= 0.65) & (df_filtered['total_skor'] < 0.80)]
+elif status_filter == "Cukup":
+    df_filtered = df_filtered[(df_filtered['total_skor'] >= 0.50) & (df_filtered['total_skor'] < 0.65)]
+elif status_filter == "Kurang":
+    df_filtered = df_filtered[df_filtered['total_skor'] < 0.50]
 
 # Format untuk display
 df_display = df_filtered.copy()
 df_display['ranking_ke'] = df_display['ranking_ke'].astype(int)
-df_display['total_skor'] = df_display['total_skor'].apply(lambda x: f"{x:.4f}")
-df_display['Status'] = df_display['status_acc'].apply(
-    lambda x: "✅ Diterima" if x == 1 else "❌ Tidak Diterima"
+df_display['Status'] = df_display['total_skor'].apply(
+    lambda x: "Sangat Baik" if x >= 0.80 else (
+        "Baik" if x >= 0.65 else (
+            "Cukup" if x >= 0.50 else "Kurang"
+        )
+    )
 )
+df_display['total_skor'] = df_display['total_skor'].apply(lambda x: f"{x:.4f}")
 
 # Dropdown columns untuk display
 df_display = df_display[['ranking_ke', 'nim', 'nama', 'prodi', 'total_skor', 'Status']]

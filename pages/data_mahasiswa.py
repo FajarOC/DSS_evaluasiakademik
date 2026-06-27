@@ -1,14 +1,49 @@
-import streamlit as st
-import pandas as pd
-import sys
+import importlib.util
 import os
+import sys
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database.config import get_connection
 
+konversi_path = Path(__file__).resolve().parents[1] / "services" / "konversi_bobot.py"
+spec = importlib.util.spec_from_file_location("konversi_bobot", konversi_path)
+if spec is None or spec.loader is None:
+    raise ImportError(f"Cannot load module from {konversi_path}")
+konversi_bobot = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(konversi_bobot)
+rata_rata_perkembangan = konversi_bobot.rata_rata_perkembangan
+
 st.set_page_config(page_title="Data Mahasiswa", layout="wide")
+
+PARTISIPASI_KELAS_OPTIONS = {
+    "Sangat Aktif": 5,
+    "Aktif": 4,
+    "Cukup Aktif": 3,
+    "Kurang Aktif": 2,
+    "Tidak Aktif": 1,
+}
+
+PARTISIPASI_KELAS_LABELS = list(PARTISIPASI_KELAS_OPTIONS.keys())
+
+
+def format_partisipasi_kelas(value):
+    mapping = {
+        5: "Sangat Aktif",
+        4: "Aktif",
+        3: "Cukup Aktif",
+        2: "Kurang Aktif",
+        1: "Tidak Aktif",
+    }
+    try:
+        return mapping.get(int(float(value)), str(value))
+    except (TypeError, ValueError):
+        return str(value)
 
 # Custom styling
 st.markdown("""
@@ -53,27 +88,6 @@ if "show_edit_form" not in st.session_state:
 if "selected_mahasiswa_nim" not in st.session_state:
     st.session_state.selected_mahasiswa_nim = None
 
-income_ranges = [
-    ("< 1.000.000", 0),
-    ("1.000.000 - 1.999.999", 1000000),
-    ("2.000.000 - 2.999.999", 2000000),
-    ("3.000.000 - 3.999.999", 3000000),
-    (">= 4.000.000", 4000000),
-]
-
-income_labels = [label for label, _ in income_ranges]
-
-def get_income_label(value):
-    if value < 1500000:
-        return income_labels[0]
-    elif value <= 3000000:
-        return income_labels[1]
-    elif value <= 5000000:
-        return income_labels[2]
-    elif value <= 7500000:
-        return income_labels[3]
-    return income_labels[4]
-
 # ============ SECTION 1: TAMBAH DATA MAHASISWA ============
 with st.expander("➕ Tambah Data Mahasiswa Baru", expanded=True):
     st.markdown('<div class="form-section">', unsafe_allow_html=True)
@@ -83,6 +97,7 @@ with st.expander("➕ Tambah Data Mahasiswa Baru", expanded=True):
     with col1:
         nim = st.text_input("🆔 NIM", key="add_nim", placeholder="Contoh: 23801092")
         nama = st.text_input("👤 Nama Mahasiswa", key="add_nama", placeholder="Contoh: Graham")
+        prodi = st.text_input("🎓 Program Studi", key="add_prodi", placeholder="Contoh: Teknik Elektro")
         
         ipk = st.number_input(
             "📚 IPK",
@@ -92,113 +107,87 @@ with st.expander("➕ Tambah Data Mahasiswa Baru", expanded=True):
             key="add_ipk",
             help="Nilai IPK dari 0.00 hingga 4.00"
         )
-        
-        prestasi = st.selectbox(
-            "🏆 Prestasi",
-            [
-                "Tidak Ada",
-                "Jurusan",
-                "Fakultas",
-                "Provinsi",
-                "Nasional"
-            ],
-            key="add_prestasi"
-        )
     
     with col2:
-        prodi = st.text_input("🎓 Program Studi", key="add_prodi", placeholder="Contoh: Teknik Elektro")
-        
-        tanggungan = st.number_input(
-            "👨‍👩‍👧 Jumlah Tanggungan",
+        kehadiran_input = st.number_input(
+            "📅 Kehadiran (1-14)",
             min_value=1,
-            key="add_tanggungan",
-            help="Jumlah keluarga yang menjadi tanggungan"
+            max_value=14,
+            step=1,
+            key="add_kehadiran",
+            help="Jumlah pertemuan hadir dalam satu periode (1 sampai 14)"
         )
-        
-        keaktifan = st.selectbox(
-            "⚡ Keaktifan",
-            [
-                "Tidak Aktif",
-                "Kurang Aktif",
-                "Cukup Aktif",
-                "Aktif",
-                "Sangat Aktif"
-            ],
-            key="add_keaktifan"
+        kehadiran = round((kehadiran_input / 14.0) * 100, 2)
+        penyelesaian_tugas = st.selectbox(
+            "📝 Penyelesaian Tugas",
+            options=[1, 2, 3, 4, 5],
+            key="add_penyelesaian_tugas",
+            help="Pilih skor penyelesaian tugas mahasiswa dari 1 sampai 5"
         )
-    
-    st.markdown("---")
-    st.subheader("💰 Penghasilan Orang Tua")
-    
-    penghasilan_option = st.radio(
-        "Pilih cara input penghasilan:",
-        ["Manual (Nominal)", "Range Kategori"],
-        horizontal=True,
-        key="add_income_method"
-    )
-    
-    if penghasilan_option == "Manual (Nominal)":
-        penghasilan = st.number_input(
-            "Masukkan penghasilan orang tua (Rp)",
-            min_value=0,
-            step=100000,
-            key="add_penghasilan_manual",
-            format="%d",
-            help="Masukkan nominal penghasilan dalam Rupiah"
+        partisipasi_label = st.selectbox(
+            "🤝 Partisipasi Kelas",
+            options=PARTISIPASI_KELAS_LABELS,
+            key="add_partisipasi_kelas",
+            help="Pilih tingkat partisipasi mahasiswa di kelas"
         )
-        penghasilan_label = get_income_label(penghasilan)
-        st.info(f"📊 Kategori: {penghasilan_label}")
-    else:
-        penghasilan_label = st.selectbox(
-            "Pilih range penghasilan:",
-            income_labels,
-            key="add_penghasilan_range"
+        partisipasi_kelas = PARTISIPASI_KELAS_OPTIONS[partisipasi_label]
+        uts = st.number_input(
+            "📘 Nilai UTS",
+            min_value=0.0,
+            max_value=100.0,
+            step=0.01,
+            key="add_uts",
+            help="Masukkan nilai UTS mahasiswa"
         )
-        penghasilan = dict(income_ranges)[penghasilan_label]
-        st.info(f"💵 Nominal awal: Rp{penghasilan:,}")
+        uas = st.number_input(
+            "📗 Nilai UAS",
+            min_value=0.0,
+            max_value=100.0,
+            step=0.01,
+            key="add_uas",
+            help="Masukkan nilai UAS mahasiswa"
+        )
+        perkembangan_nilai = rata_rata_perkembangan(uts, uas)
     
     st.markdown("</div>", unsafe_allow_html=True)
     
-    col_button1, col_button2, col_button3 = st.columns([2, 1, 1])
-    
-    with col_button1:
-        if st.button("✅ Simpan Data", use_container_width=True, type="primary", key="add_simpan"):
-            if not nim or not nama or not prodi:
-                st.error("❌ NIM, Nama, dan Program Studi wajib diisi.")
-            else:
-                cur = conn.cursor()
-                sql = """
-                INSERT INTO mahasiswa
-                (
-                    nim,
-                    nama,
-                    prodi,
-                    ipk,
-                    penghasilan_ortu,
-                    tanggungan,
-                    prestasi,
-                    keaktifan
-                )
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
-                """
+    if st.button("✅ Simpan Data", use_container_width=True, type="primary", key="add_simpan"):
+        if not nim or not nama or not prodi:
+            st.error("❌ NIM, Nama, dan Program Studi wajib diisi.")
+        else:
+            cur = conn.cursor()
+            sql = """
+            INSERT INTO mahasiswa
+            (
+                nim,
+                nama,
+                prodi,
+                ipk,
+                kehadiran,
+                penyelesaian_tugas,
+                partisipasi_kelas,
+                perkembangan_nilai
+            )
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+            """
 
-                data = (
-                    nim,
-                    nama,
-                    prodi,
-                    ipk,
-                    penghasilan,
-                    tanggungan,
-                    prestasi,
-                    keaktifan
-                )
+            data = (
+                nim,
+                nama,
+                prodi,
+                ipk,
+                kehadiran,
+                penyelesaian_tugas,
+                partisipasi_kelas,
+                perkembangan_nilai
+            )
 
-                try:
-                    cur.execute(sql, data)
-                    conn.commit()
-                    st.success(f"✅ Data mahasiswa {nama} berhasil disimpan!")
-                except Exception as e:
-                    st.error(f"❌ Gagal menyimpan data: {e}")
+            try:
+                cur.execute(sql, data)
+                conn.commit()
+                st.success(f"✅ Data mahasiswa {nama} berhasil disimpan!")
+            except Exception as e:
+                st.error(f"❌ Gagal menyimpan data: {e}")
 
 st.divider()
 
@@ -218,11 +207,11 @@ if not df.empty:
         avg_ipk = df['ipk'].mean()
         st.metric("📚 Rata-rata IPK", f"{avg_ipk:.2f}")
     with col_stat3:
-        avg_tanggungan = df['tanggungan'].mean()
-        st.metric("👨‍👩‍👧 Rata-rata Tanggungan", f"{avg_tanggungan:.1f}")
+        avg_kehadiran = df['kehadiran'].mean()
+        st.metric("📅 Rata-rata Kehadiran", f"{avg_kehadiran:.2f}%")
     with col_stat4:
-        avg_penghasilan = df['penghasilan_ortu'].mean()
-        st.metric("💰 Rata-rata Penghasilan", f"Rp{int(avg_penghasilan):,}")
+        avg_penyelesaian = df['penyelesaian_tugas'].mean()
+        st.metric("📝 Rata-rata Penyelesaian", f"{avg_penyelesaian:.2f}%")
     
     st.divider()
 
@@ -231,8 +220,15 @@ if df.empty:
 else:
     # Display tabel dengan styling
     df_display = df.copy()
-    df_display['penghasilan_ortu'] = df_display['penghasilan_ortu'].apply(lambda x: f"Rp{x:,}")
-    df_display['ipk'] = df_display['ipk'].apply(lambda x: f"{x:.2f}")
+    for column in [
+        'ipk',
+        'kehadiran',
+        'penyelesaian_tugas',
+        'perkembangan_nilai'
+    ]:
+        df_display[column] = df_display[column].apply(lambda x: f"{x:.2f}")
+
+    df_display['partisipasi_kelas'] = df_display['partisipasi_kelas'].apply(format_partisipasi_kelas)
     
     st.dataframe(
         df_display,
@@ -243,10 +239,10 @@ else:
             "nama": st.column_config.TextColumn("👤 Nama"),
             "prodi": st.column_config.TextColumn("🎓 Program Studi"),
             "ipk": st.column_config.TextColumn("📚 IPK", width="small"),
-            "penghasilan_ortu": st.column_config.TextColumn("💰 Penghasilan", width="medium"),
-            "tanggungan": st.column_config.NumberColumn("👨‍👩‍👧 Tanggungan", width="small"),
-            "prestasi": st.column_config.TextColumn("🏆 Prestasi"),
-            "keaktifan": st.column_config.TextColumn("⚡ Keaktifan"),
+            "kehadiran": st.column_config.TextColumn("📅 Kehadiran", width="small"),
+            "penyelesaian_tugas": st.column_config.TextColumn("📝 Penyelesaian Tugas", width="small"),
+            "partisipasi_kelas": st.column_config.TextColumn("🤝 Partisipasi Kelas", width="small"),
+            "perkembangan_nilai": st.column_config.TextColumn("📈 Perkembangan Nilai", width="small"),
         }
     )
     
@@ -287,6 +283,7 @@ else:
             with col1:
                 edit_nim = st.text_input("🆔 NIM", value=selected_record["nim"], key="edit_nim")
                 edit_nama = st.text_input("👤 Nama Mahasiswa", value=selected_record["nama"], key="edit_nama")
+                edit_prodi = st.text_input("🎓 Program Studi", value=selected_record["prodi"], key="edit_prodi")
                 
                 edit_ipk = st.number_input(
                     "📚 IPK",
@@ -296,85 +293,54 @@ else:
                     value=float(selected_record["ipk"]),
                     key="edit_ipk"
                 )
-                
-                edit_prestasi = st.selectbox(
-                    "🏆 Prestasi",
-                    [
-                        "Tidak Ada",
-                        "Kampus",
-                        "Kabupaten",
-                        "Provinsi",
-                        "Nasional"
-                    ],
-                    index=[
-                        "Tidak Ada",
-                        "Kampus",
-                        "Kabupaten",
-                        "Provinsi",
-                        "Nasional"
-                    ].index(selected_record["prestasi"]),
-                    key="edit_prestasi"
-                )
             
             with col2:
-                edit_prodi = st.text_input("🎓 Program Studi", value=selected_record["prodi"], key="edit_prodi")
-                
-                edit_tanggungan = st.number_input(
-                    "👨‍👩‍👧 Jumlah Tanggungan",
+                edit_kehadiran_input = st.number_input(
+                    "📅 Kehadiran (1-14)",
                     min_value=1,
-                    value=int(selected_record["tanggungan"]),
-                    key="edit_tanggungan"
+                    max_value=14,
+                    step=1,
+                    value=min(max(round(float(selected_record["kehadiran"]) / 100 * 14), 1), 14),
+                    key="edit_kehadiran"
                 )
-                
-                edit_keaktifan = st.selectbox(
-                    "⚡ Keaktifan",
-                    [
-                        "Tidak Aktif",
-                        "Kurang Aktif",
-                        "Cukup Aktif",
-                        "Aktif",
-                        "Sangat Aktif"
-                    ],
-                    index=[
-                        "Tidak Aktif",
-                        "Kurang Aktif",
-                        "Cukup Aktif",
-                        "Aktif",
-                        "Sangat Aktif"
-                    ].index(selected_record["keaktifan"]),
-                    key="edit_keaktifan"
+                edit_kehadiran = round((edit_kehadiran_input / 14.0) * 100, 2)
+                edit_penyelesaian_tugas = st.selectbox(
+                    "📝 Penyelesaian Tugas",
+                    options=[1, 2, 3, 4, 5],
+                    index=int(float(selected_record["penyelesaian_tugas"])) - 1 if 1 <= int(float(selected_record["penyelesaian_tugas"])) <= 5 else 0,
+                    key="edit_penyelesaian_tugas"
                 )
-            
-            st.markdown("---")
-            st.subheader("💰 Penghasilan Orang Tua")
-            
-            edit_penghasilan_option = st.radio(
-                "Pilih cara input penghasilan:",
-                ["Manual (Nominal)", "Range Kategori"],
-                horizontal=True,
-                key="edit_income_method"
-            )
-            
-            if edit_penghasilan_option == "Manual (Nominal)":
-                edit_penghasilan = st.number_input(
-                    "Masukkan penghasilan orang tua (Rp)",
-                    min_value=0,
-                    value=int(selected_record["penghasilan_ortu"]),
-                    step=100000,
-                    key="edit_penghasilan_manual",
-                    format="%d"
+                default_partisipasi_label = next(
+                    (
+                        label for label, value in PARTISIPASI_KELAS_OPTIONS.items()
+                        if value == int(float(selected_record["partisipasi_kelas"]))
+                    ),
+                    "Sangat Aktif"
                 )
-                edit_penghasilan_label = get_income_label(edit_penghasilan)
-                st.info(f"📊 Kategori: {edit_penghasilan_label}")
-            else:
-                edit_penghasilan_label = st.selectbox(
-                    "Pilih range penghasilan:",
-                    income_labels,
-                    index=income_labels.index(get_income_label(int(selected_record["penghasilan_ortu"]))),
-                    key="edit_penghasilan_range"
+                edit_partisipasi_label = st.selectbox(
+                    "🤝 Partisipasi Kelas",
+                    options=PARTISIPASI_KELAS_LABELS,
+                    index=PARTISIPASI_KELAS_LABELS.index(default_partisipasi_label),
+                    key="edit_partisipasi_kelas"
                 )
-                edit_penghasilan = dict(income_ranges)[edit_penghasilan_label]
-                st.info(f"💵 Nominal awal: Rp{edit_penghasilan:,}")
+                edit_partisipasi_kelas = PARTISIPASI_KELAS_OPTIONS[edit_partisipasi_label]
+                edit_uts = st.number_input(
+                    "📘 Nilai UTS",
+                    min_value=0.0,
+                    max_value=100.0,
+                    step=0.01,
+                    value=float(selected_record["perkembangan_nilai"]),
+                    key="edit_uts"
+                )
+                edit_uas = st.number_input(
+                    "📗 Nilai UAS",
+                    min_value=0.0,
+                    max_value=100.0,
+                    step=0.01,
+                    value=float(selected_record["perkembangan_nilai"]),
+                    key="edit_uas"
+                )
+                edit_perkembangan_nilai = rata_rata_perkembangan(edit_uts, edit_uas)
 
             col_btn1, col_btn2, col_btn3 = st.columns(3)
             with col_btn1:
@@ -397,6 +363,10 @@ else:
                             "UPDATE hasil_saw SET nim=%s WHERE nim=%s",
                             (edit_nim, selected_nim)
                         )
+                        cur.execute(
+                            "UPDATE nilai_kriteria SET nim=%s WHERE nim=%s",
+                            (edit_nim, selected_nim)
+                        )
 
                     sql = """
                     UPDATE mahasiswa
@@ -404,10 +374,10 @@ else:
                         nama=%s,
                         prodi=%s,
                         ipk=%s,
-                        penghasilan_ortu=%s,
-                        tanggungan=%s,
-                        prestasi=%s,
-                        keaktifan=%s
+                        kehadiran=%s,
+                        penyelesaian_tugas=%s,
+                        partisipasi_kelas=%s,
+                        perkembangan_nilai=%s
                     WHERE nim=%s
                     """
                     data = (
@@ -415,10 +385,10 @@ else:
                         edit_nama,
                         edit_prodi,
                         edit_ipk,
-                        edit_penghasilan,
-                        edit_tanggungan,
-                        edit_prestasi,
-                        edit_keaktifan,
+                        edit_kehadiran,
+                        edit_penyelesaian_tugas,
+                        edit_partisipasi_kelas,
+                        edit_perkembangan_nilai,
                         selected_nim
                     )
                     cur.execute(sql, data)
@@ -434,6 +404,7 @@ else:
             cur = conn.cursor()
             try:
                 cur.execute("DELETE FROM hasil_saw WHERE nim=%s", (selected_nim,))
+                cur.execute("DELETE FROM nilai_kriteria WHERE nim=%s", (selected_nim,))
                 cur.execute("DELETE FROM mahasiswa WHERE nim=%s", (selected_nim,))
                 conn.commit()
                 st.success(f"✅ Data {selected_record['nama']} berhasil dihapus!")

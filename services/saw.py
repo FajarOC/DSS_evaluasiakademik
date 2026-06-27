@@ -9,10 +9,10 @@ from database.config import get_connection
 
 from services.konversi_bobot import (
     bobot_ipk,
-    bobot_penghasilan,
-    bobot_tanggungan,
-    bobot_prestasi,
-    bobot_keaktifan
+    bobot_kehadiran,
+    bobot_tugas,
+    bobot_partisipasi,
+    bobot_perkembangan
 )
 
 
@@ -31,16 +31,18 @@ def hitung_saw():
     SELECT
         nim,
         ipk,
-        penghasilan_ortu,
-        tanggungan,
-        prestasi,
-        keaktifan
+        kehadiran,
+        penyelesaian_tugas,
+        partisipasi_kelas,
+        perkembangan_nilai
     FROM mahasiswa
     """
 
     df = pd.read_sql(query, conn)
 
     if df.empty:
+        cur.close()
+        conn.close()
         return
 
     # ==========================
@@ -48,25 +50,12 @@ def hitung_saw():
     # ==========================
 
     df["nilai_ipk"] = df["ipk"].apply(bobot_ipk)
-
-    df["nilai_penghasilan"] = df["penghasilan_ortu"].apply(
-        bobot_penghasilan
-    )
-
-    df["nilai_tanggungan"] = df["tanggungan"].apply(
-        bobot_tanggungan
-    )
-
-    df["nilai_prestasi"] = df["prestasi"].apply(
-        bobot_prestasi
-    )
-
-    df["nilai_keaktifan"] = df["keaktifan"].apply(
-        bobot_keaktifan
-    )
+    df["nilai_kehadiran"] = df["kehadiran"].apply(bobot_kehadiran)
+    df["nilai_tugas"] = df["penyelesaian_tugas"].apply(bobot_tugas)
+    df["nilai_partisipasi"] = df["partisipasi_kelas"].apply(bobot_partisipasi)
+    df["nilai_perkembangan"] = df["perkembangan_nilai"].apply(bobot_perkembangan)
 
     # Simpan ke tabel nilai_kriteria
-
     for _, row in df.iterrows():
 
         sql = """
@@ -74,10 +63,10 @@ def hitung_saw():
         (
             nim,
             nilai_ipk,
-            nilai_penghasilan,
-            nilai_tanggungan,
-            nilai_prestasi,
-            nilai_keaktifan
+            nilai_kehadiran,
+            nilai_tugas,
+            nilai_partisipasi,
+            nilai_perkembangan
         )
         VALUES (%s,%s,%s,%s,%s,%s)
         """
@@ -85,10 +74,10 @@ def hitung_saw():
         data = (
             row["nim"],
             int(row["nilai_ipk"]),
-            int(row["nilai_penghasilan"]),
-            int(row["nilai_tanggungan"]),
-            int(row["nilai_prestasi"]),
-            int(row["nilai_keaktifan"])
+            int(row["nilai_kehadiran"]),
+            int(row["nilai_tugas"]),
+            int(row["nilai_partisipasi"]),
+            int(row["nilai_perkembangan"])
         )
 
         cur.execute(sql, data)
@@ -101,45 +90,20 @@ def hitung_saw():
 
     kriteria = [
         "nilai_ipk",
-        "nilai_penghasilan",
-        "nilai_tanggungan",
-        "nilai_prestasi",
-        "nilai_keaktifan"
+        "nilai_kehadiran",
+        "nilai_tugas",
+        "nilai_partisipasi",
+        "nilai_perkembangan"
     ]
 
     matriks = df[kriteria].copy()
-
     normalisasi = pd.DataFrame()
 
-    # IPK = Benefit
-    normalisasi["ipk"] = (
-        matriks["nilai_ipk"]
-        / matriks["nilai_ipk"].max()
-    )
-
-    # Penghasilan = Cost
-    normalisasi["penghasilan"] = (
-        matriks["nilai_penghasilan"].min()
-        / matriks["nilai_penghasilan"]
-    )
-
-    # Tanggungan = Benefit
-    normalisasi["tanggungan"] = (
-        matriks["nilai_tanggungan"]
-        / matriks["nilai_tanggungan"].max()
-    )
-
-    # Prestasi = Benefit
-    normalisasi["prestasi"] = (
-        matriks["nilai_prestasi"]
-        / matriks["nilai_prestasi"].max()
-    )
-
-    # Keaktifan = Benefit
-    normalisasi["keaktifan"] = (
-        matriks["nilai_keaktifan"]
-        / matriks["nilai_keaktifan"].max()
-    )
+    normalisasi["ipk"] = matriks["nilai_ipk"] / matriks["nilai_ipk"].max()
+    normalisasi["kehadiran"] = matriks["nilai_kehadiran"] / matriks["nilai_kehadiran"].max()
+    normalisasi["tugas"] = matriks["nilai_tugas"] / matriks["nilai_tugas"].max()
+    normalisasi["partisipasi"] = matriks["nilai_partisipasi"] / matriks["nilai_partisipasi"].max()
+    normalisasi["perkembangan"] = matriks["nilai_perkembangan"] / matriks["nilai_perkembangan"].max()
 
     # ==========================
     # BOBOT KRITERIA
@@ -147,10 +111,10 @@ def hitung_saw():
 
     bobot = {
         "ipk": 0.30,
-        "penghasilan": 0.25,
-        "tanggungan": 0.15,
-        "prestasi": 0.15,
-        "keaktifan": 0.15
+        "kehadiran": 0.25,
+        "tugas": 0.15,
+        "partisipasi": 0.15,
+        "perkembangan": 0.15
     }
 
     # ==========================
@@ -158,47 +122,31 @@ def hitung_saw():
     # ==========================
 
     df["total_skor"] = (
-
         normalisasi["ipk"] * bobot["ipk"]
-
-        + normalisasi["penghasilan"]
-        * bobot["penghasilan"]
-
-        + normalisasi["tanggungan"]
-        * bobot["tanggungan"]
-
-        + normalisasi["prestasi"]
-        * bobot["prestasi"]
-
-        + normalisasi["keaktifan"]
-        * bobot["keaktifan"]
-
+        + normalisasi["kehadiran"] * bobot["kehadiran"]
+        + normalisasi["tugas"] * bobot["tugas"]
+        + normalisasi["partisipasi"] * bobot["partisipasi"]
+        + normalisasi["perkembangan"] * bobot["perkembangan"]
     )
 
-    # Ranking
-
-    df = df.sort_values(
-        by="total_skor",
-        ascending=False
-    )
-
-    df["ranking_ke"] = range(
-        1,
-        len(df) + 1
-    )
-
-    # Status (1 = Diterima, 0 = Tidak Diterima)
+    df = df.sort_values(by="total_skor", ascending=False)
+    df["ranking_ke"] = range(1, len(df) + 1)
 
     def status(rank):
+        return 1 if rank <= 3 else 0
 
-        if rank <= 3:
-            return 1  # Diterima
+    def kategori(score):
+        if score >= 0.80:
+            return "Sangat Baik"
+        elif score >= 0.65:
+            return "Baik"
+        elif score >= 0.50:
+            return "Cukup"
+        else:
+            return "Kurang"
 
-        return 0  # Tidak Diterima
-
-    df["status_acc"] = df["ranking_ke"].apply(
-        status
-    )
+    df["status_acc"] = df["ranking_ke"].apply(status)
+    df["kategori"] = df["total_skor"].apply(kategori)
 
     # ==========================
     # SIMPAN HASIL SAW
@@ -212,21 +160,22 @@ def hitung_saw():
             nim,
             total_skor,
             ranking_ke,
-            status_acc
+            status_acc,
+            kategori
         )
-        VALUES (%s,%s,%s,%s)
+        VALUES (%s,%s,%s,%s,%s)
         """
 
         data = (
             row["nim"],
             float(row["total_skor"]),
             int(row["ranking_ke"]),
-            int(row["status_acc"])
+            int(row["status_acc"]),
+            row["kategori"]
         )
 
         cur.execute(sql, data)
 
     conn.commit()
-
     cur.close()
     conn.close()

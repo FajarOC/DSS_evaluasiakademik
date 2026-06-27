@@ -48,7 +48,7 @@ st.markdown("""
 st.markdown("""
 <div class="main-header">
     <h1>⚙️ Perhitungan SAW (Simple Additive Weighting)</h1>
-    <p>Sistem penilaian berbasis metode SAW untuk penentuan penerima beasiswa</p>
+    <p>Sistem penilaian berbasis metode SAW untuk mengevaluasi kinerja akademik mahasiswa</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -64,62 +64,62 @@ with st.expander("📚 Tentang Metode SAW", expanded=False):
     
     **Kriteria Penilaian:**
     1. **IPK** (30%) - Benefit (semakin tinggi semakin baik)
-    2. **Penghasilan Orang Tua** (25%) - Cost (semakin rendah semakin baik)
-    3. **Jumlah Tanggungan** (15%) - Benefit (semakin tinggi semakin baik)
-    4. **Prestasi** (15%) - Benefit (semakin tinggi semakin baik)
-    5. **Keaktifan** (15%) - Benefit (semakin tinggi semakin baik)
+    2. **Kehadiran** (25%) - Benefit (semakin tinggi semakin baik)
+    3. **Penyelesaian Tugas** (15%) - Benefit (semakin tinggi semakin baik)
+    4. **Partisipasi Kelas** (15%) - Benefit (semakin tinggi semakin baik)
+    5. **Perkembangan Nilai** (15%) - Benefit (semakin tinggi semakin baik)
     """)
 
 # ============ PARAMETER SAW ============
-st.subheader("⚙️ Parameter Perhitungan")
-col1, col2, col3 = st.columns(3)
+with st.expander("⚙️ Parameter Perhitungan", expanded=False):
+    col1, col2, col3 = st.columns(3)
 
-with col1:
-    st.markdown("""
-    <div class="parameter-box">
-        <h4>📚 IPK</h4>
-        <p><strong>Bobot:</strong> 30%</p>
-        <p><strong>Tipe:</strong> Benefit</p>
-    </div>
-    """, unsafe_allow_html=True)
+    with col1:
+        st.markdown("""
+        <div class="parameter-box">
+            <h4>📚 IPK</h4>
+            <p><strong>Bobot:</strong> 30%</p>
+            <p><strong>Tipe:</strong> Benefit</p>
+        </div>
+        """, unsafe_allow_html=True)
 
-with col2:
-    st.markdown("""
-    <div class="parameter-box">
-        <h4>💰 Penghasilan Orang Tua</h4>
-        <p><strong>Bobot:</strong> 25%</p>
-        <p><strong>Tipe:</strong> Cost</p>
-    </div>
-    """, unsafe_allow_html=True)
+    with col2:
+        st.markdown("""
+        <div class="parameter-box">
+            <h4>📍 Kehadiran</h4>
+            <p><strong>Bobot:</strong> 25%</p>
+            <p><strong>Tipe:</strong> Benefit</p>
+        </div>
+        """, unsafe_allow_html=True)
 
-with col3:
-    st.markdown("""
-    <div class="parameter-box">
-        <h4>👨‍👩‍👧 Tanggungan</h4>
-        <p><strong>Bobot:</strong> 15%</p>
-        <p><strong>Tipe:</strong> Benefit</p>
-    </div>
-    """, unsafe_allow_html=True)
+    with col3:
+        st.markdown("""
+        <div class="parameter-box">
+            <h4>📝 Penyelesaian Tugas</h4>
+            <p><strong>Bobot:</strong> 15%</p>
+            <p><strong>Tipe:</strong> Benefit</p>
+        </div>
+        """, unsafe_allow_html=True)
 
-col4, col5 = st.columns(2)
+    col4, col5 = st.columns(2)
 
-with col4:
-    st.markdown("""
-    <div class="parameter-box">
-        <h4>🏆 Prestasi</h4>
-        <p><strong>Bobot:</strong> 15%</p>
-        <p><strong>Tipe:</strong> Benefit</p>
-    </div>
-    """, unsafe_allow_html=True)
+    with col4:
+        st.markdown("""
+        <div class="parameter-box">
+            <h4>🤝 Partisipasi Kelas</h4>
+            <p><strong>Bobot:</strong> 15%</p>
+            <p><strong>Tipe:</strong> Benefit</p>
+        </div>
+        """, unsafe_allow_html=True)
 
-with col5:
-    st.markdown("""
-    <div class="parameter-box">
-        <h4>⚡ Keaktifan</h4>
-        <p><strong>Bobot:</strong> 15%</p>
-        <p><strong>Tipe:</strong> Benefit</p>
-    </div>
-    """, unsafe_allow_html=True)
+    with col5:
+        st.markdown("""
+        <div class="parameter-box">
+            <h4>📈 Perkembangan Nilai</h4>
+            <p><strong>Bobot:</strong> 15%</p>
+            <p><strong>Tipe:</strong> Benefit</p>
+        </div>
+        """, unsafe_allow_html=True)
 
 st.divider()
 
@@ -170,13 +170,4 @@ with col_note1:
     - Pastikan sudah menambahkan data mahasiswa
     - Verifikasi kelengkapan data di halaman Data Mahasiswa
     - Setiap perhitungan akan menimpa hasil sebelumnya
-    """)
-
-with col_note2:
-    st.info("""
-    **📌 Status Penerimaan:**
-    - Ranking 1-3: ✅ **Diterima**
-    - Ranking > 3: ❌ **Tidak Diterima**
-    
-    Anda dapat mengubah ambang batas di pengaturan sistem
     """)

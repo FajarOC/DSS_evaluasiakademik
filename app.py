@@ -12,7 +12,7 @@ initialize_database()
 
 # Konfigurasi halaman
 st.set_page_config(
-    page_title="DSS Beasiswa SAW",
+    page_title="DSS Evaluasi Kinerja Akademik Mahasiswa",
     page_icon="🎓",
     layout="wide"
 )
@@ -61,7 +61,7 @@ st.markdown("""
 
 # Header
 st.markdown(
-    '<p class="main-title">🎓 Sistem Pendukung Keputusan Penerima Beasiswa</p>',
+    '<p class="main-title">🎓 Sistem Pendukung Keputusan Evaluasai Kinerja Akademik Mahasiswa</p>',
     unsafe_allow_html=True
 )
 
@@ -111,33 +111,31 @@ with left:
     st.markdown("""
     ### 📖 Tentang Sistem
 
-    Sistem Pendukung Keputusan (SPK) ini digunakan untuk membantu
-    proses seleksi penerima beasiswa secara objektif menggunakan
+    Sistem Pendukung Keputusan (SPK) ini digunakan untuk membantu memantau 
+    perkembangan akademik mahasiswa secara objektif menggunakan
     metode **Simple Additive Weighting (SAW)**.
 
     ### 🎯 Kriteria Penilaian
 
     - 📚 IPK
-    - 💰 Penghasilan Orang Tua
-    - 👨‍👩‍👧‍👦 Jumlah Tanggungan
-    - 🏅 Prestasi
-    - 🤝 Keaktifan Organisasi
+    - � Kehadiran
+    - 📝 Penyelesaian Tugas
+    - 🤝 Partisipasi Kelas
+    - 📈 Perkembangan Nilai
 
     ### ⚙️ Alur Sistem
 
     1. Input Data Mahasiswa
     2. Input Nilai Kriteria
     3. Proses Perhitungan SAW
-    4. Perankingan
-    5. Penentuan Penerima Beasiswa
+    4. Hasil Evaluasi Akademik Mahasiswa
     """)
 
 with right:
     st.info("""
     📌 **Informasi**
 
-    Sistem ini membantu proses seleksi penerima beasiswa secara
-    cepat, transparan, dan objektif.
+    sistem untuk memantau perkembangan akademik mahasiswa secara objektif
     """)
 
     st.success("""
@@ -150,5 +148,5 @@ st.divider()
 
 # Footer
 st.caption(
-    "© 2026 DSS Penerima Beasiswa | Metode Simple Additive Weighting (SAW)"
+    "© 2026 DSS Evaluasi Kinerja Akademik Mahasiswa| Metode Simple Additive Weighting (SAW)"
 )
